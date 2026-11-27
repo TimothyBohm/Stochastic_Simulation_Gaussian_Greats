@@ -5,6 +5,39 @@ import matplotlib.pyplot as plt
 from simulator import simulate
 
 
+def plot_comparison(replication_means, names, filename):
+    # Each dot represents the mean waiting time from one replication.
+    data = [replication_means[name] for name in names]
+    positions = np.arange(1, len(names) + 1)
+    plt.figure(figsize=(8, 5))
+    plt.boxplot(data, positions=positions, widths=0.36, showfliers=False)
+
+    # Small horizontal offsets make overlapping points easier to see.
+    rng = np.random.default_rng(42)
+    colors = {'Baseline': 'tab:blue', 'Option A': 'tab:orange',
+              'Option B': 'tab:green'}
+    for position, name, values in zip(positions, names, data):
+        offsets = rng.uniform(-0.15, 0.15, len(values))
+        plt.scatter(position + offsets, values, s=19, alpha=0.6,
+                    color=colors[name], zorder=3)
+        plt.annotate(f'Mean: {np.mean(values):.1f} min',
+                     (position, np.max(values)), xytext=(0, 10),
+                     textcoords='offset points', ha='center', fontsize=10)
+
+    plt.xticks(positions, names)
+    plt.ylabel('Mean waiting time per replication (min)')
+    if len(names) == 2:
+        plt.title('Baseline vs Option B (close-up)')
+    else:
+        plt.title('Waiting time across 40 independent replications')
+    plt.margins(y=0.15)
+    plt.grid(axis='y', alpha=0.25)
+    plt.tight_layout()
+    plt.savefig(filename + '.pdf')
+    plt.savefig(filename + '.png', dpi=300)
+    plt.close()
+
+
 def main():
     # Parameters from Part 1 and the assignment
     arrival_rate = 4.2336441667  # Confirm this with the Part 1 result
@@ -94,23 +127,21 @@ def main():
     summary.to_csv('part2b_summary.csv', index=False)
     pd.DataFrame(replication_means).to_csv('part2b_replications.csv', index=False)
 
-    # Figure 1: Compare the replication means of the three scenarios
-    plt.figure(figsize=(8, 5))
-    plt.boxplot(list(replication_means.values()))
-    plt.xticks([1, 2, 3], list(replication_means.keys()))
-    plt.ylabel('Mean waiting time per replication (min)')
-    plt.grid(axis='y', alpha=0.25)
-    plt.tight_layout()
-    plt.savefig('part2b_comparison.pdf')
-    plt.close()
+    # Figures 1 and 2: Overall comparison and a closer look at Option B
+    plot_comparison(replication_means, ['Baseline', 'Option A', 'Option B'],
+                    'part2b_comparison')
+    plot_comparison(replication_means, ['Baseline', 'Option B'],
+                    'part2b_closeup')
 
-    # Figure 2: Mean waiting time of each passenger across the 40 runs
+    # Figure 3: Mean waiting time of each passenger across the 40 runs
     plt.figure(figsize=(8, 5))
     passenger_indices = np.arange(1, num_passengers + 1)
 
     for name, waiting_times in all_waiting_times.items():
         mean_by_passenger = np.mean(waiting_times, axis=0)
-        plt.plot(passenger_indices, mean_by_passenger, label=name)
+        line_style = '--' if name == 'Option B' else '-'
+        plt.plot(passenger_indices, mean_by_passenger, label=name,
+                 linestyle=line_style, linewidth=1.8)
 
     plt.xlabel('Passenger arrival index')
     plt.ylabel('Mean waiting time across replications (min)')
@@ -118,6 +149,7 @@ def main():
     plt.grid(alpha=0.25)
     plt.tight_layout()
     plt.savefig('part2b_transient.pdf')
+    plt.savefig('part2b_transient.png', dpi=300)
     plt.close()
 
 
