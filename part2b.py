@@ -40,7 +40,7 @@ def plot_comparison(replication_means, names, filename):
 
 def main():
     # Parameters from Part 1 and the assignment
-    arrival_rate = 4.2336441667  # Confirm this with the Part 1 result
+    arrival_rate = 4.2336441667  # Confirmed in Part 1
     service_mean = 1.0
     num_replications = 40
     num_passengers = 3000
@@ -150,6 +150,87 @@ def main():
     plt.tight_layout()
     plt.savefig('part2b_transient.pdf')
     plt.savefig('part2b_transient.png', dpi=300)
+    plt.close()
+
+
+    # Bonus: investigate how many parallel servers are needed for stability.
+    server_counts = [1, 2, 3, 4, 5, 6]
+    minimum_servers = int(np.floor(arrival_rate * service_mean)) + 1
+    service_std = scenarios['Baseline'][1]
+
+    # Reuse the simulations already performed for one and two servers.
+    bonus_means = {
+        1: replication_means['Baseline'],
+        2: replication_means['Option A']
+    }
+
+    # Only simulate the four additional server configurations.
+    for num_servers in server_counts[2:]:
+        mean_waits = []
+        for replication in range(num_replications):
+            waits = simulate(
+                arrival_rate=arrival_rate,
+                service_mean=service_mean,
+                service_std=service_std,
+                num_servers=num_servers,
+                num_passengers=num_passengers,
+                warmup=0,
+                seed=seed
+            )
+            seed += 1
+            mean_waits.append(np.mean(waits))
+        bonus_means[num_servers] = np.array(mean_waits)
+
+    # Calculate the mean, confidence interval and stability for each configuration.
+    results = []
+    for num_servers, mean_waits in bonus_means.items():
+        mean_wait = np.mean(mean_waits)
+        sd = np.std(mean_waits, ddof=1)
+        standard_error = sd / np.sqrt(num_replications)
+        critical_value = stats.t.ppf(1 - alpha / 2, num_replications - 1)
+        margin = critical_value * standard_error
+        utilization = arrival_rate * service_mean / num_servers
+
+        results.append({
+            'servers': num_servers,
+            'utilization': utilization,
+            'mean': mean_wait,
+            'sd': sd,
+            'CI_low': mean_wait - margin,
+            'CI_high': mean_wait + margin,
+            'stable': utilization < 1
+        })
+
+    print('\nBonus experiment:')
+    summary = pd.DataFrame(results)
+    summary['reduction_pct'] = 100 * (summary['mean'].iloc[0] - summary['mean']) / summary['mean'].iloc[0]
+    print(summary.to_string(index=False))
+    summary.to_csv('part2b_bonus_summary.csv', index=False)
+    pd.DataFrame(bonus_means).to_csv('part2b_bonus_replications.csv', index=False)
+
+    # Plot on a logarithmic scale so that short waits remain visible.
+    plt.figure(figsize=(8, 5))
+    plt.axvspan(minimum_servers - 0.5, 6.35, alpha=0.08, color='green', label='Stable region')
+    plt.errorbar(summary['servers'], summary['mean'],
+                 yerr=summary['CI_high'] - summary['mean'],
+                 fmt='o-', capsize=4, label='Mean and 95% CI')
+
+    for _, row in summary.iterrows():
+        plt.annotate(f"{row['mean']:.2f}", (row['servers'], row['mean']),
+                     xytext=(0, 10), textcoords='offset points', ha='center')
+
+    plt.yscale('log')
+    plt.xticks(server_counts)
+    plt.xlim(0.65, 6.35)
+    plt.ylim(summary['CI_low'].min() / 2, summary['CI_high'].max() * 2)
+    plt.xlabel('Number of parallel servers')
+    plt.ylabel('Mean waiting time (min, log scale)')
+    plt.title('Effect of additional security servers')
+    plt.grid(axis='y', which='both', alpha=0.2)
+    plt.legend(loc='upper right')
+    plt.tight_layout()
+    plt.savefig('part2b_bonus.pdf')
+    plt.savefig('part2b_bonus.png', dpi=300)
     plt.close()
 
 
