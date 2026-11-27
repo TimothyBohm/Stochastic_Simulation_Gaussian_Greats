@@ -4,7 +4,6 @@ import random
 from Assignment import monte_carlo_volume
 from pathlib import Path
 from matplotlib.ticker import FuncFormatter
-<<<<<<< Updated upstream
 from Assignment import run_experiments
 import numpy as np
 from Assignment import (
@@ -12,9 +11,6 @@ from Assignment import (
     generate_logistic_points,
     monte_carlo_volume
 )
-=======
-from Assignment import run_experiments, run_mixture_experiments
->>>>>>> Stashed changes
 
 #Create Figures folder if it doesn't exist
 figures_dir = Path(__file__).resolve().parent / "Figures"
